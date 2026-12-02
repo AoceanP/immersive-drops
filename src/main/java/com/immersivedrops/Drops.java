@@ -253,6 +253,43 @@ final class Drops
 	}
 
 	/**
+	 * WHAT: The chat line for a huge drop: "Huge drop! Abyssal whip worth 1.5m."
+	 * FUNCTION: The item name with "N x " in front for a stack, and shortValue() of what it's worth.
+	 * WHY: One clear line to look back on in your chat.
+	 * PRE: name is not null.
+	 * POST: Nothing changes.
+	 * RETURN: the line, without the "Huge drop!" start, which the plugin colours separately
+	 * THROWS: Nothing.
+	 */
+	static String hugeChat(String name, int quantity, long value)
+	{
+		String item = quantity > 1 ? quantity + " x " + name : name;
+		return item + " worth " + shortValue(value) + ".";
+	}
+
+	/**
+	 * WHAT: The chat line for a pet.
+	 * FUNCTION: FOLLOWER says it's following you, BACKPACK that it's in your backpack, DUPLICATE that you'd have got one.
+	 * WHY: The game's own line is easy to miss in a busy chat; this one is clear about what happened.
+	 * PRE: pet is not null.
+	 * POST: Nothing changes.
+	 * RETURN: the line
+	 * THROWS: Nothing.
+	 */
+	static String petChat(Pet pet)
+	{
+		switch (pet)
+		{
+			case BACKPACK:
+				return "Congratulations! A new pet is waiting in your backpack!";
+			case DUPLICATE:
+				return "So close! You would have got a pet, but you already have it.";
+			default:
+				return "Congratulations! You've got a new pet!";
+		}
+	}
+
+	/**
 	 * WHAT: Writes value in one unit, with one decimal while it's small.
 	 * FUNCTION: Below NO_DECIMAL_FROM units it rounds to tenths and drops a trailing ".0"; above, it's a whole number.
 	 * WHY: Shared by shortValue() for k, m and b.

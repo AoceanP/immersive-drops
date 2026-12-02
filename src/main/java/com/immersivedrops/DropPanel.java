@@ -187,7 +187,7 @@ class DropPanel extends PluginPanel
 	}
 
 	/**
-	 * WHAT: Three buttons for picking the style of great and huge drops and pets: Classic, Fireworks and Starfall.
+	 * WHAT: Three buttons for picking how drops celebrate: Treasure, Beacon and Comet.
 	 * FUNCTION: There's one button per EffectStyle, side by side. The chosen one is CHOSEN_COLOUR. Clicking a button
 	 * saves its style with configManager.setConfiguration() (the same setting as in RuneLite's settings) and
 	 * recolours the buttons so the new choice stands out.

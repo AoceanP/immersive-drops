@@ -93,6 +93,15 @@ class DropOverlay extends Overlay
 	private static final Color STONE_COLOUR = new Color(132, 126, 118, 235); // stone chips
 	private static final Color FALLING_LEAF_COLOUR = new Color(96, 152, 64, 230); // falling leaves
 	private static final Color SHAVING_COLOUR = new Color(214, 176, 112, 220); // wood shavings
+	private static final Color COIN_COLOUR = new Color(255, 204, 64, 240); // a coin's face
+	private static final Color COIN_RIM_COLOUR = new Color(170, 112, 18, 240); // a coin's edge
+	private static final Color SHINE_COLOUR = new Color(255, 255, 240, 220); // the shine on coins and hearts
+	/** How fast a coin flips over, in turns a second, and the thinnest it gets when side-on, in pixels. */
+	static final double COIN_FLIP_SPEED = 9;
+	static final double COIN_EDGE_PIXELS = 0.8;
+	/** How far a heart sways side to side, in pixels, and how fast. */
+	static final double HEART_SWAY_PIXELS = 4;
+	static final double HEART_SWAY_SPEED = 3;
 	/** Particles fade in over this first part of their life, and start fading out at this point. */
 	static final double FADE_IN = 0.08;
 	static final double FADE_OUT_FROM = 0.66;
@@ -403,7 +412,7 @@ class DropOverlay extends Overlay
 	 * FUNCTION: It projects the particle to the screen and works out alpha, which fades in fast and fades out over
 	 * the last third of its life. Then a switch on p.kind draws its shape: CHIP is a small spinning rectangle,
 	 * SPARK a short streak, DUST a soft round cloud, RIPPLE a flat ellipse that spreads out, GLOW a soft swelling
-	 * light, and so on.
+	 * light, COIN a gold disc that flips as it flies, HEART a swaying heart in the pet colour, and so on.
 	 * WHY: Each kind has its own look so a burst of sparks looks nothing like a puff of dust or a splash.
 	 * PRE: Client thread, while rendering.
 	 * POST: The particle is drawn.
@@ -575,6 +584,40 @@ class DropOverlay extends Overlay
 				g.setPaint(new RadialGradientPaint(new Point2D.Double(x, y), (float) r, new float[]{0f, 0.4f, 1f},
 					new Color[]{colour(p.rgb, 0.55 * k), colour(p.rgb, 0.2 * k), colour(p.rgb, 0)}));
 				g.fill(new Ellipse2D.Double(x - r, y - r, r * 2, r * 2));
+				break;
+			}
+			case COIN:
+			{
+				// A gold disc that flips over as it flies: its width follows the flip, so it turns edge-on and back.
+				double flip = Math.abs(Math.cos(p.age * COIN_FLIP_SPEED + p.spin));
+				double w = Math.max(COIN_EDGE_PIXELS, p.size * flip);
+				double h = p.size;
+				g.setColor(shade(COIN_COLOUR, alpha));
+				g.fill(new Ellipse2D.Double(x - w, y - h, w * 2, h * 2));
+				g.setStroke(new BasicStroke(1f));
+				g.setColor(shade(COIN_RIM_COLOUR, alpha));
+				g.draw(new Ellipse2D.Double(x - w, y - h, w * 2, h * 2));
+				if (flip > 0.5)
+				{
+					g.setColor(shade(SHINE_COLOUR, alpha));
+					g.fill(new Ellipse2D.Double(x - w * 0.45, y - h * 0.55, w * 0.5, h * 0.4));
+				}
+				break;
+			}
+			case HEART:
+			{
+				// Two round lobes and a point, swaying as it rises, in the pet colour.
+				double s = p.size * (0.7 + 0.3 * Math.sin(life * Math.PI));
+				AffineTransform t = g.getTransform();
+				g.translate(x + Math.sin(p.age * HEART_SWAY_SPEED + p.spin) * HEART_SWAY_PIXELS, y);
+				g.setColor(colour(p.rgb, alpha));
+				g.fill(new Ellipse2D.Double(-s, -s * 0.5, s, s));
+				g.fill(new Ellipse2D.Double(0, -s * 0.5, s, s));
+				g.fill(new java.awt.Polygon(new int[]{(int) Math.round(-s * 0.97), (int) Math.round(s * 0.97), 0},
+					new int[]{(int) Math.round(s * 0.15), (int) Math.round(s * 0.15), (int) Math.round(s * 1.2)}, 3));
+				g.setColor(shade(SHINE_COLOUR, alpha));
+				g.fill(new Ellipse2D.Double(-s * 0.7, -s * 0.3, s * 0.35, s * 0.3));
+				g.setTransform(t);
 				break;
 			}
 			default:

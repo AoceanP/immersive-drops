@@ -52,6 +52,11 @@ final class Particles
 
 	/** The most particles alive at once, so a busy moment can never pile up thousands of them. */
 	static final int MAX_PARTICLES = 400;
+	/** A coin falling faster than this bounces once when it hits the ground, keeping this much of its speed. */
+	static final double COIN_BOUNCE_FROM = 120;
+	static final double COIN_BOUNCE_KEEP = 0.35;
+	/** Hearts are pink unless the plugin says otherwise. */
+	static final int DEFAULT_HEART_COLOUR = 0xFF7AC8;
 	/** The longest step update() takes at once, in seconds. */
 	static final double MAX_STEP = 0.1;
 	/** How much sideways speed a falling particle keeps when it hits the ground. */
@@ -70,7 +75,7 @@ final class Particles
 	 */
 	enum Kind
 	{
-		CHIP, SPARK, DUST, DROPLET, EMBER, SHAVING, BUBBLE, GLINT, LEAF, MOTE, MAGIC, SOIL, STONE, FALLING_LEAF, RIPPLE, GLOW, STEAM, SMOKE, STAR
+		CHIP, SPARK, DUST, DROPLET, EMBER, SHAVING, BUBBLE, GLINT, LEAF, MOTE, MAGIC, SOIL, STONE, FALLING_LEAF, RIPPLE, GLOW, STEAM, SMOKE, STAR, COIN, HEART
 	}
 
 	/**
@@ -204,7 +209,13 @@ final class Particles
 			p.x += p.vx * step;
 			p.y += p.vy * step;
 			p.z += p.vz * step;
-			if (p.z < 0 && p.gravity > 0)
+			if (p.z < 0 && p.gravity > 0 && p.kind == Kind.COIN && p.vz < -COIN_BOUNCE_FROM)
+			{
+				// Coins clink and bounce once before they settle.
+				p.z = 0;
+				p.vz = -p.vz * COIN_BOUNCE_KEEP;
+			}
+			else if (p.z < 0 && p.gravity > 0)
 			{
 				// Things that fall stop on the ground and slide a little.
 				p.z = 0;
@@ -234,7 +245,7 @@ final class Particles
 	 * WHAT: Plays something a moment from now, like the next firework going off.
 	 * FUNCTION: The delay and the job go into waitTimes and waitJobs. update() counts the delay down and runs the job
 	 * when it reaches 0.
-	 * WHY: Styles like Fireworks and Starfall play in steps, one burst after another, not all at once.
+	 * WHY: Styles like Beacon and Comet play in steps, one light after another, not all at once.
 	 * PRE: Client thread. seconds is 0 or more.
 	 * POST: The job is waiting.
 	 * RETURN: Nothing.
@@ -293,6 +304,9 @@ final class Particles
 	 */
 	volatile boolean rings = true;
 
+	/** The colour bursts of hearts are drawn in, as 0xRRGGBB. It follows the Pet colour setting. */
+	int heartColour = DEFAULT_HEART_COLOUR;
+
 	/**
 	 * WHAT: Adds one still shape, a ripple ring or a glow, that grows and fades where it is.
 	 * WHY: A ring on the water or a flash at the altar is one shape, not a spray, so it has no speed or gravity.
@@ -310,6 +324,43 @@ final class Particles
 		Particle p = new Particle(kind, x, y, z, 0, 0, 0, 0, life, 0, size);
 		p.rgb = rgb;
 		live.add(p);
+	}
+
+	/**
+	 * WHAT: Adds one particle with exactly the speed, gravity, life, colour and size given.
+	 * FUNCTION: It builds one Particle from the values passed in, with a random spin, and adds it unless MAX_PARTICLES
+	 * is reached.
+	 * WHY: burst() throws particles in random directions, but a coin fountain aimed at you or a ring of hearts needs
+	 * each one placed and pointed on purpose.
+	 * PRE: Client thread. Speeds are local units per second; rgb is 0xRRGGBB (used by hearts, ripples and glows).
+	 * POST: One particle is added, unless the cap is hit.
+	 * RETURN: Nothing.
+	 * THROWS: Nothing.
+	 */
+	void aim(Kind kind, double x, double y, double z, double vx, double vy, double vz, double gravity, double life,
+		int rgb, float size)
+	{
+		if (live.size() >= MAX_PARTICLES)
+		{
+			return;
+		}
+		Particle p = new Particle(kind, x, y, z, vx, vy, vz, gravity, life, (random.nextDouble() - 0.5) * SPIN_RANGE, size);
+		p.rgb = rgb;
+		live.add(p);
+	}
+
+	/**
+	 * WHAT: A random number between low and high.
+	 * FUNCTION: low + random.nextDouble() * (high - low), using the same seeded random as every burst.
+	 * WHY: The celebrations spread coins and hearts about so no two look the same.
+	 * PRE: None.
+	 * POST: The random sequence moves on.
+	 * RETURN: the number
+	 * THROWS: Nothing.
+	 */
+	double between(double low, double high)
+	{
+		return low + random.nextDouble() * (high - low);
 	}
 
 	/**
@@ -437,7 +488,7 @@ final class Particles
 					size = 3f;
 					break;
 				case STAR:
-					// Twinkles like a glint, but drifts slowly down instead of popping up: for Starfall.
+					// Twinkles like a glint, but drifts slowly down instead of popping up.
 					speed = 6 + random.nextDouble() * 18;
 					up = -10 - random.nextDouble() * 20;
 					gravity = 90;
@@ -468,6 +519,22 @@ final class Particles
 					life = 1.5 + random.nextDouble() * 0.8;
 					size = 10f;
 					break;
+				case COIN:
+					// Gold coins thrown high out of the loot, falling hard and bouncing.
+					speed = 60 + random.nextDouble() * 80;
+					up = 220 + random.nextDouble() * 100;
+					gravity = 700;
+					life = 1.6 + random.nextDouble() * 0.6;
+					size = 4f;
+					break;
+				case HEART:
+					// Hearts float up slowly and sway, for pets.
+					speed = 10 + random.nextDouble() * 15;
+					up = 35 + random.nextDouble() * 25;
+					gravity = 0;
+					life = 1.4 + random.nextDouble() * 0.6;
+					size = 5f;
+					break;
 				default:
 					// Shavings and anything else: a gentle toss.
 					speed = 20 + random.nextDouble() * 30;
@@ -478,8 +545,10 @@ final class Particles
 					break;
 			}
 			// Point the sideways speed in the chosen direction and add a little random spin.
-			live.add(new Particle(kind, x, y, z, Math.cos(angle) * speed, Math.sin(angle) * speed, up, gravity, life,
-				(random.nextDouble() - 0.5) * SPIN_RANGE, size));
+			Particle made = new Particle(kind, x, y, z, Math.cos(angle) * speed, Math.sin(angle) * speed, up, gravity, life,
+				(random.nextDouble() - 0.5) * SPIN_RANGE, size);
+			made.rgb = heartColour;
+			live.add(made);
 		}
 	}
 }

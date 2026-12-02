@@ -120,6 +120,27 @@ public class DropsTest
 	}
 
 	@Test
+	public void chatLinesForHugeDropsAndPets()
+	{
+		assertEquals("Abyssal whip worth 1.5m.", Drops.hugeChat("Abyssal whip", 1, 1_500_000));
+		assertEquals("3 x Zulrah's scales worth 12m.", Drops.hugeChat("Zulrah's scales", 3, 12_000_000));
+		assertEquals("Congratulations! You've got a new pet!", Drops.petChat(Drops.Pet.FOLLOWER));
+		assertEquals("Congratulations! A new pet is waiting in your backpack!", Drops.petChat(Drops.Pet.BACKPACK));
+		assertEquals("So close! You would have got a pet, but you already have it.", Drops.petChat(Drops.Pet.DUPLICATE));
+	}
+
+	@Test
+	public void eachTierPicksItsOwnStepOfEveryStyle()
+	{
+		assertEquals(0, Celebrations.level(Drops.Tier.GOOD));
+		assertEquals(1, Celebrations.level(Drops.Tier.GREAT));
+		assertEquals(2, Celebrations.level(Drops.Tier.HUGE));
+		assertEquals("Every per-tier list has a step for each tier", 3, Celebrations.TREASURE_COINS.length);
+		assertEquals(3, Celebrations.TREASURE_WAVES.length);
+		assertEquals(3, Celebrations.HELIX_LIGHTS.length);
+	}
+
+	@Test
 	public void bugLinkCarriesTheVersion()
 	{
 		assertEquals(true, DropPanel.bugLink().contains(DropPanel.encode("Plugin version: " + ImmersiveDropsPlugin.PLUGIN_VERSION)));

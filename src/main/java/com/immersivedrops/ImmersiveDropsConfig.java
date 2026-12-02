@@ -57,8 +57,8 @@ public interface ImmersiveDropsConfig extends Config
 	int DEFAULT_HUGE_VALUE = 10_000_000;
 
 	/**
-	 * WHAT: The ceremony styles you can pick from.
-	 * FUNCTION: Each value has the label you see: Classic, Fireworks or Starfall. Ceremonies.play() draws each one for great and huge drops and pets.
+	 * WHAT: The drop styles you can pick from.
+	 * FUNCTION: Each value has the label you see: Treasure, Beacon or Comet. Celebrations.play() draws each one.
 	 * WHY: People like different looks; more styles can be added here later.
 	 * PRE: Not applicable.
 	 * POST: Not applicable.
@@ -67,7 +67,7 @@ public interface ImmersiveDropsConfig extends Config
 	 */
 	enum EffectStyle
 	{
-		CLASSIC("Classic"), FIREWORKS("Fireworks"), STARFALL("Starfall");
+		TREASURE("Treasure"), BEACON("Beacon"), COMET("Comet");
 
 		private final String label;
 
@@ -87,7 +87,7 @@ public interface ImmersiveDropsConfig extends Config
 
 		/**
 		 * WHAT: The text shown for this style.
-		 * FUNCTION: return label; so the dropdown shows "Fireworks" instead of FIREWORKS.
+		 * FUNCTION: return label; so the dropdown shows "Comet" instead of COMET.
 		 * WHY: It reads nicer in the settings.
 		 * PRE: None.
 		 * POST: Nothing changes.
@@ -113,8 +113,12 @@ public interface ImmersiveDropsConfig extends Config
 	@ConfigSection(name = "Look", description = "Style, size, colours and the ring on the ground", position = 2)
 	String lookSection = "look";
 
+	/** Settings section: Chat messages for huge drops and pets */
+	@ConfigSection(name = "Messages", description = "Chat messages for huge drops and pets", position = 3)
+	String messageSection = "messages";
+
 	/** Settings section: The sidebar panel */
-	@ConfigSection(name = "Panel", description = "The sidebar panel", position = 3)
+	@ConfigSection(name = "Panel", description = "The sidebar panel", position = 4)
 	String panelSection = "panel";
 
 	/**
@@ -141,7 +145,7 @@ public interface ImmersiveDropsConfig extends Config
 	 * RETURN: your choice
 	 * THROWS: Nothing.
 	 */
-	@ConfigItem(keyName = "goodValue", name = "Good drop from", description = "A drop worth at least this many coins gets a small moment: a beam on the loot and sparks around you. 0 turns it off.", section = dropSection, position = 1)
+	@ConfigItem(keyName = "goodValue", name = "Good drop from", description = "A drop worth at least this many coins gets a small celebration in your style and a beam on the loot. 0 turns it off.", section = dropSection, position = 1)
 	default int goodValue()
 	{
 		return DEFAULT_GOOD_VALUE;
@@ -156,7 +160,7 @@ public interface ImmersiveDropsConfig extends Config
 	 * RETURN: your choice
 	 * THROWS: Nothing.
 	 */
-	@ConfigItem(keyName = "greatValue", name = "Great drop from", description = "A drop worth at least this many coins gets a ceremony in your style, and the item rises from the loot. 0 turns it off.", section = dropSection, position = 2)
+	@ConfigItem(keyName = "greatValue", name = "Great drop from", description = "A drop worth at least this many coins gets a bigger celebration, and the item rises from the loot. 0 turns it off.", section = dropSection, position = 2)
 	default int greatValue()
 	{
 		return DEFAULT_GREAT_VALUE;
@@ -171,7 +175,7 @@ public interface ImmersiveDropsConfig extends Config
 	 * RETURN: your choice
 	 * THROWS: Nothing.
 	 */
-	@ConfigItem(keyName = "hugeValue", name = "Huge drop from", description = "A drop worth at least this many coins gets the biggest ceremony and a pillar of light on the loot. 0 turns it off.", section = dropSection, position = 3)
+	@ConfigItem(keyName = "hugeValue", name = "Huge drop from", description = "A drop worth at least this many coins gets the biggest celebration, a pillar of light and a chat message. 0 turns it off.", section = dropSection, position = 3)
 	default int hugeValue()
 	{
 		return DEFAULT_HUGE_VALUE;
@@ -223,7 +227,7 @@ public interface ImmersiveDropsConfig extends Config
 	}
 
 	/**
-	 * WHAT: A celebration when you get a pet.
+	 * WHAT: A celebration of hearts when you get a pet.
 	 * FUNCTION: RuneLite calls this to read what you picked. return true; is the default.
 	 * WHY: A pet is the rarest drop there is.
 	 * PRE: None.
@@ -231,7 +235,7 @@ public interface ImmersiveDropsConfig extends Config
 	 * RETURN: your choice
 	 * THROWS: Nothing.
 	 */
-	@ConfigItem(keyName = "petEffects", name = "Pet effects", description = "A celebration around you when you get a pet, and a puff of light as it appears", section = petSection, position = 7)
+	@ConfigItem(keyName = "petEffects", name = "Pet effects", description = "A ring of hearts around you when you get a pet, and a puff of hearts as it appears", section = petSection, position = 7)
 	default boolean petEffects()
 	{
 		return true;
@@ -268,18 +272,19 @@ public interface ImmersiveDropsConfig extends Config
 	}
 
 	/**
-	 * WHAT: Which ceremony style plays: Classic, Fireworks or Starfall. It's also three buttons in the sidebar panel.
-	 * FUNCTION: RuneLite calls this to read what you picked. return EffectStyle.CLASSIC; is the default.
-	 * WHY: People like different looks; the colour, size and ring settings work with every style.
+	 * WHAT: How drops celebrate: Treasure (coins shower out of the loot), Beacon (a spiral of light around you) or
+	 * Comet (a comet crashes onto the loot). It's also three buttons in the sidebar panel.
+	 * FUNCTION: RuneLite calls this to read what you picked. return EffectStyle.TREASURE; is the default.
+	 * WHY: People like different looks; the colour, size and ring settings work with every style. Pets always get hearts.
 	 * PRE: None.
 	 * POST: Nothing changes.
 	 * RETURN: your choice
 	 * THROWS: Nothing.
 	 */
-	@ConfigItem(keyName = "effectStyle", name = "Style", description = "How great and huge drops and pets look: Classic, Fireworks or Starfall. Also buttons in the sidebar panel.", section = lookSection, position = 10)
+	@ConfigItem(keyName = "effectStyle", name = "Style", description = "How drops celebrate: Treasure (coins shower out of the loot), Beacon (a spiral of light) or Comet (a comet crashes onto the loot). Also buttons in the panel.", section = lookSection, position = 10)
 	default EffectStyle effectStyle()
 	{
-		return EffectStyle.CLASSIC;
+		return EffectStyle.TREASURE;
 	}
 
 	/**
@@ -375,6 +380,36 @@ public interface ImmersiveDropsConfig extends Config
 	}
 
 	/**
+	 * WHAT: A chat message for a huge drop, like "Huge drop! Abyssal whip worth 1.5m."
+	 * FUNCTION: RuneLite calls this to read what you picked. return true; is the default.
+	 * WHY: A huge drop is worth a line in your chat to look back on. Only you see it.
+	 * PRE: None.
+	 * POST: Nothing changes.
+	 * RETURN: your choice
+	 * THROWS: Nothing.
+	 */
+	@ConfigItem(keyName = "hugeMessage", name = "Huge drop message", description = "A chat message for a huge drop, like \"Huge drop! Abyssal whip worth 1.5m.\" Only you see it.", section = messageSection, position = 17)
+	default boolean hugeMessage()
+	{
+		return true;
+	}
+
+	/**
+	 * WHAT: A chat message when you get a pet.
+	 * FUNCTION: RuneLite calls this to read what you picked. return true; is the default.
+	 * WHY: The game's own pet line is easy to miss; this one stands out. Only you see it.
+	 * PRE: None.
+	 * POST: Nothing changes.
+	 * RETURN: your choice
+	 * THROWS: Nothing.
+	 */
+	@ConfigItem(keyName = "petMessage", name = "Pet message", description = "A chat message when you get a pet, like \"Congratulations! You've got a new pet!\" Only you see it.", section = messageSection, position = 18)
+	default boolean petMessage()
+	{
+		return true;
+	}
+
+	/**
 	 * WHAT: Shows the Immersive Drops panel in RuneLite's sidebar.
 	 * FUNCTION: RuneLite calls this to read what you picked. return true; is the default.
 	 * WHY: The panel has the slider and previews, but some people like a tidy sidebar.
@@ -383,7 +418,7 @@ public interface ImmersiveDropsConfig extends Config
 	 * RETURN: your choice
 	 * THROWS: Nothing.
 	 */
-	@ConfigItem(keyName = "showPanel", name = "Sidebar panel", description = "Show the Immersive Drops panel, with the size slider, styles, previews, Report bug and Suggest", section = panelSection, position = 17)
+	@ConfigItem(keyName = "showPanel", name = "Sidebar panel", description = "Show the Immersive Drops panel, with the size slider, styles, previews, Report bug and Suggest", section = panelSection, position = 19)
 	default boolean showPanel()
 	{
 		return true;
