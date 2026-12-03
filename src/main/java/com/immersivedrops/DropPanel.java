@@ -27,14 +27,17 @@ package com.immersivedrops;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Cursor;
+import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
 import javax.swing.BorderFactory;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSlider;
@@ -88,6 +91,17 @@ class DropPanel extends PluginPanel
 	private static final int BUTTON_PAD_X = 6;
 	/** The slider moves in steps of this many percent. */
 	private static final int SLIDER_STEP = 5;
+	/** A switch that's on, and one that's off: the same colours as Immersive Skilling's panel. */
+	private static final Color ON_COLOUR = new Color(96, 220, 140);
+	private static final Color OFF_COLOUR = new Color(70, 70, 70);
+	/** A switch's size, the height of its track, and the gap around its knob, in pixels. */
+	private static final int SWITCH_WIDTH = 28;
+	private static final int SWITCH_HEIGHT = 16;
+	private static final int TRACK_HEIGHT = 14;
+	private static final int KNOB_GAP = 2;
+
+	/** The Ground rings switch, kept so it can follow the setting when it's changed in RuneLite's settings. */
+	private final Toggle ringsSwitch = new Toggle();
 
 	/**
 	 * WHAT: Builds the panel.
@@ -117,6 +131,7 @@ class DropPanel extends PluginPanel
 		stack.add(titles);
 
 		stack.add(slider(config, configManager));
+		stack.add(ringsRow(config, configManager));
 		stack.add(styles(config, configManager));
 
 		stack.add(button("Preview a drop", "Plays a drop beside you: good, then great, then huge", plugin::previewDrop));
@@ -222,6 +237,68 @@ class DropPanel extends PluginPanel
 		}
 		row.add(buttons, BorderLayout.CENTER);
 		return row;
+	}
+
+	/**
+	 * WHAT: The Ground rings row: its name on the left and an on/off switch on the right.
+	 * FUNCTION: ringsSwitch starts at config.groundRings(). Clicking it saves the opposite with
+	 * configManager.setConfiguration(), the same setting as in RuneLite's settings, and flips the switch to match.
+	 * WHY: Some people don't like the circles on the ground. Immersive Skilling has this switch in its panel, so the
+	 * whole series does.
+	 * PRE: Swing thread.
+	 * POST: Nothing changes until you click it.
+	 * RETURN: the row
+	 * THROWS: Nothing.
+	 */
+	private JPanel ringsRow(ImmersiveDropsConfig config, ConfigManager configManager)
+	{
+		JPanel row = new JPanel(new BorderLayout(ROW_GAP, 0));
+		row.setOpaque(false);
+		row.add(label("Ground rings", SUBTLE_COLOUR, false), BorderLayout.CENTER);
+		ringsSwitch.setOn(config.groundRings());
+		ringsSwitch.setToolTipText("Show or hide the rings that spread across the ground");
+		ringsSwitch.addMouseListener(new MouseAdapter()
+		{
+			/**
+			 * WHAT: Flips Ground rings when you click the switch.
+			 * FUNCTION: It saves the opposite of the current setting and shows the switch the new way.
+			 * WHY: Writing straight to RuneLite's settings keeps the panel and the settings screen in agreement.
+			 * PRE: Swing thread.
+			 * POST: The setting is saved and the switch repainted.
+			 * RETURN: Nothing.
+			 * THROWS: Nothing; RuntimeExceptions are caught.
+			 */
+			@Override
+			public void mouseReleased(MouseEvent e)
+			{
+				try
+				{
+					boolean on = !config.groundRings();
+					configManager.setConfiguration(ImmersiveDropsConfig.CONFIG_GROUP, "groundRings", on);
+					ringsSwitch.setOn(on);
+				}
+				catch (RuntimeException ex)
+				{
+					LOG.debug("Ground rings switch failed", ex);
+				}
+			}
+		});
+		row.add(ringsSwitch, BorderLayout.EAST);
+		return row;
+	}
+
+	/**
+	 * WHAT: Shows the Ground rings switch as on or off.
+	 * FUNCTION: ringsSwitch.setOn(on) repaints it.
+	 * WHY: When the setting is changed in RuneLite's settings, the plugin calls this so the panel agrees.
+	 * PRE: Swing thread.
+	 * POST: The switch shows on.
+	 * RETURN: Nothing.
+	 * THROWS: Nothing.
+	 */
+	void showRings(boolean on)
+	{
+		ringsSwitch.setOn(on);
 	}
 
 	/**
@@ -387,6 +464,89 @@ class DropPanel extends PluginPanel
 			g2.fill(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), radius, radius));
 			g2.dispose();
 			super.paintComponent(g);
+		}
+	}
+
+	/**
+	 * WHAT: An on/off switch, the same as Immersive Skilling's.
+	 * FUNCTION: on decides the look: ON_COLOUR with the knob on the right, or OFF_COLOUR with it on the left.
+	 * WHY: A checkbox looks out of place in RuneLite's dark sidebar; a switch reads at a glance.
+	 * PRE: Not applicable.
+	 * POST: Not applicable.
+	 * RETURN: Not applicable.
+	 * THROWS: Nothing.
+	 */
+	static class Toggle extends JComponent
+	{
+		private boolean on;
+
+		/**
+		 * WHAT: Makes a switch.
+		 * FUNCTION: SWITCH_WIDTH by SWITCH_HEIGHT makes it a small pill, with a hand cursor.
+		 * WHY: The size fits neatly at the end of a row.
+		 * PRE: None.
+		 * POST: The switch is ready, showing off until setOn() is called.
+		 * RETURN: Nothing (a constructor).
+		 * THROWS: Nothing.
+		 */
+		Toggle()
+		{
+			setPreferredSize(new Dimension(SWITCH_WIDTH, SWITCH_HEIGHT));
+			setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		}
+
+		/**
+		 * WHAT: Shows the switch as on or off.
+		 * FUNCTION: It stores on and repaints.
+		 * WHY: Called when you click it and when the setting changes elsewhere.
+		 * PRE: Swing thread.
+		 * POST: The switch repaints.
+		 * RETURN: Nothing.
+		 * THROWS: Nothing.
+		 */
+		void setOn(boolean on)
+		{
+			this.on = on;
+			repaint();
+		}
+
+		/**
+		 * WHAT: Whether the switch shows on.
+		 * FUNCTION: return on;
+		 * WHY: For tests and anything that needs to read it.
+		 * PRE: None.
+		 * POST: Nothing changes.
+		 * RETURN: true when on
+		 * THROWS: Nothing.
+		 */
+		boolean isOn()
+		{
+			return on;
+		}
+
+		/**
+		 * WHAT: Paints the switch.
+		 * FUNCTION: It fills a rounded track TRACK_HEIGHT tall in ON_COLOUR or OFF_COLOUR, then a white knob KNOB_GAP in
+		 * from the right (on) or the left (off).
+		 * WHY: Custom painting is how the switch is drawn.
+		 * PRE: Swing thread.
+		 * POST: The switch is painted.
+		 * RETURN: Nothing.
+		 * THROWS: Nothing.
+		 */
+		@Override
+		protected void paintComponent(Graphics g)
+		{
+			Graphics2D g2 = (Graphics2D) g.create();
+			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			int y = (getHeight() - TRACK_HEIGHT) / 2;
+			int w = getWidth();
+			g2.setColor(on ? ON_COLOUR : OFF_COLOUR);
+			g2.fill(new RoundRectangle2D.Float(0, y, w, TRACK_HEIGHT, TRACK_HEIGHT, TRACK_HEIGHT));
+			g2.setColor(Color.WHITE);
+			int knob = TRACK_HEIGHT - KNOB_GAP * 2;
+			g2.fill(new Ellipse2D.Float(on ? w - TRACK_HEIGHT + KNOB_GAP : KNOB_GAP, y + KNOB_GAP, knob, knob));
+			g2.dispose();
 		}
 	}
 }

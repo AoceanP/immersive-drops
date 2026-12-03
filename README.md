@@ -33,6 +33,7 @@ Pets always get hearts, whatever style you pick.
 ## Sidebar panel
 
 - **Effect size slider:** make every effect smaller or bigger, from 25% to 300%.
+- **Ground rings switch:** show or hide the rings that spread across the ground. Turning it off hides rings already showing too.
 - **Style buttons:** Treasure, Beacon or Comet.
 - **Preview a drop:** plays a drop beside you, good, then great, then huge.
 - **Preview a pet** and **Collection log:** play those moments where you stand. Previews never post chat messages.

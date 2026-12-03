@@ -563,6 +563,11 @@ class DropOverlay extends Overlay
 			}
 			case RIPPLE:
 			{
+				if (!particles.rings)
+				{
+					// Ground rings was turned off: rings already spreading disappear at once.
+					break;
+				}
 				// A flat ring on the ground or water, sized by projecting its edge.
 				double r = p.size * (0.25 + 0.75 * Motion.easeOut(life));
 				Point edge = project(p.x + r, p.y, p.z);
