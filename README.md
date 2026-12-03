@@ -51,6 +51,10 @@ Pets always get hearts, whatever style you pick.
 
 Immersive Drops only reacts to loot RuneLite has already seen and the game's own chat messages. It doesn't highlight loot for you to find, doesn't change your character, other players or NPCs, and doesn't automate anything.
 
+## Support
+
+These plugins are free and always will be. If one has added something to your game and you'd like to say thanks, you can leave a tip on [Ko-fi](https://ko-fi.com/aoceanp). Prefer crypto? Message me on Discord: `quantumcat9875`. Tips are never expected, and they don't unlock anything.
+
 ## Feedback
 
 Use the **Report bug** or **Suggest** buttons in the panel, or open an issue on GitHub.
