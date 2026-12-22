@@ -52,13 +52,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * WHAT: The sidebar panel: the plugin's name, the size slider, the styles, three Preview buttons, and Report bug and
- * Suggest buttons.
- * FUNCTION: The constructor stacks a header, the slider, the style buttons, Preview a drop, a row with Preview a pet
- * and Collection log, and a row with the two feedback buttons.
- * Report bug opens bugLink(), a new GitHub issue with the version and a few questions filled in. Suggest opens a
- * new issue tagged as an idea. The panel never reads the game; the Preview buttons ask the plugin, which hops to the
- * client thread itself.
+ * WHAT: The sidebar panel: the plugin's name, the look button, the size slider, the Ground rings switch, the styles,
+ * three Preview buttons, and Report bug and Suggest buttons.
+ * FUNCTION: The constructor stacks a header, the look button, the slider, the switch, the style buttons, Preview a
+ * drop, a row with Preview a pet and Collection log, and a row with the two feedback buttons. Report bug opens
+ * bugLink(), a new GitHub issue with the version and a few questions filled in. Suggest opens a new issue tagged as an
+ * idea. The panel never reads the game; the Preview buttons ask the plugin, which hops to the client thread itself.
  * WHY: An easy way for people to report problems or share ideas, and to see every moment without waiting for the drop.
  * PRE: Built on the Swing thread.
  * POST: Not applicable.
@@ -102,12 +101,15 @@ class DropPanel extends PluginPanel
 
 	/** The Ground rings switch, kept so it can follow the setting when it's changed in RuneLite's settings. */
 	private final Toggle ringsSwitch = new Toggle();
+	/** The look button, kept so its words can follow the setting. */
+	private final JLabel lookButton;
 
 	/**
 	 * WHAT: Builds the panel.
-	 * FUNCTION: A DynamicGridLayout stacks the rows: the title with a small line under it, the Effect size slider, the
-	 * Style buttons, Preview a drop (plugin::previewDrop), a row with Preview a pet (plugin::previewPet) and
-	 * Collection log (plugin::previewLog), then Report bug and Suggest, which open their links with LinkBrowser.browse().
+	 * FUNCTION: A DynamicGridLayout stacks the rows: the title with a small line under it, the look button, the Effect
+	 * size slider, the Ground rings switch, the Style buttons, Preview a drop (plugin::previewDrop), a row with Preview
+	 * a pet (plugin::previewPet) and Collection log (plugin::previewLog), then Report bug and Suggest, which open their
+	 * links with LinkBrowser.browse().
 	 * WHY: Built once when the plugin starts.
 	 * PRE: Swing thread. plugin is the running plugin.
 	 * POST: The panel is ready to show in the sidebar.
@@ -130,6 +132,9 @@ class DropPanel extends PluginPanel
 		titles.add(label("Visual only. Only you can see it.", SUBTLE_COLOUR, false));
 		stack.add(titles);
 
+		lookButton = buildLookButton(config, configManager);
+		showLook(config.hdLook());
+		stack.add(lookButton);
 		stack.add(slider(config, configManager));
 		stack.add(ringsRow(config, configManager));
 		stack.add(styles(config, configManager));
@@ -152,6 +157,49 @@ class DropPanel extends PluginPanel
 		stack.add(feedback);
 
 		add(stack, BorderLayout.NORTH);
+	}
+
+	/**
+	 * WHAT: The button that switches between the HD look and the original one.
+	 * FUNCTION: Clicking it saves the opposite of the HD look setting. The plugin hears about it and calls showLook().
+	 * WHY: It's right at the top, so nobody who misses the old look has to search for it.
+	 * PRE: Swing thread.
+	 * POST: Nothing changes until you click it.
+	 * RETURN: the button, without its words
+	 * THROWS: Nothing.
+	 */
+	private static JLabel buildLookButton(ImmersiveDropsConfig config, ConfigManager configManager)
+	{
+		return button("", "Switches between the HD look and the original one. Nothing else changes",
+			() -> configManager.setConfiguration(ImmersiveDropsConfig.CONFIG_GROUP, "hdLook", !config.hdLook()));
+	}
+
+	/**
+	 * WHAT: The words on the look button.
+	 * FUNCTION: They say what pressing it does: "Use original look" while HD is on, and "Use HD look" while it's off.
+	 * WHY: A button should say what it will do.
+	 * PRE: None.
+	 * POST: Nothing changes.
+	 * RETURN: the words
+	 * THROWS: Nothing.
+	 */
+	static String lookText(boolean hd)
+	{
+		return hd ? "Use original look" : "Use HD look";
+	}
+
+	/**
+	 * WHAT: Makes the look button match the setting.
+	 * FUNCTION: Sets its words to lookText().
+	 * WHY: The setting can also be changed in RuneLite's settings, and the panel should agree.
+	 * PRE: Swing thread.
+	 * POST: The button says what it will do.
+	 * RETURN: Nothing.
+	 * THROWS: Nothing.
+	 */
+	void showLook(boolean hd)
+	{
+		lookButton.setText(lookText(hd));
 	}
 
 	/**

@@ -25,6 +25,10 @@
 package com.immersivedrops;
 
 import com.google.inject.Provides;
+import com.immersivedrops.kit.core.GameUnits;
+import com.immersivedrops.kit.props.Prop;
+import com.immersivedrops.kit.props.PropGroup;
+import com.immersivedrops.kit.props.Props;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.util.Collection;
@@ -70,12 +74,12 @@ import org.slf4j.LoggerFactory;
 
 /**
  * WHAT: Immersive Drops: a celebration around your character for valuable drops, pets and new collection log slots.
- * FUNCTION: RuneLite's loot events (onNpcLootReceived, onPlayerLootReceived, onLootReceived) list what dropped.
- * loot() prices each stack with ItemManager, and Drops.tierFor() sorts the best one into good, great or huge.
- * dropMoment() then plays a beam on the loot, the celebration in your style from Celebrations (Treasure, Beacon or
- * Comet), the item rising out of the loot, a pop, and for a huge drop a chat message. onChatMessage() reads the game's
- * pet lines for petMoment() (hearts, a chat message, and a puff of hearts on the pet when it appears) and the
- * collection log line for logMoment().
+ * FUNCTION: RuneLite's loot events (onNpcLootReceived, onPlayerLootReceived, onLootReceived) list what dropped. loot()
+ * prices each stack with ItemManager, and Drops.tierFor() sorts the best one into good, great or huge. dropMoment()
+ * then plays a beam on the loot, the celebration in your style (Treasure, Beacon or Comet), the item rising out of the
+ * loot, a message, and for a huge drop a chat line. onChatMessage() reads the game's pet lines for petMoment() (hearts,
+ * a chat line, and more hearts on the pet when it appears) and the collection log line for logMoment(). Each moment
+ * plays in the HD look (HdShow) or the original one (Celebrations and DropOverlay), whichever you picked.
  * WHY: Big drops and pets are the moments people grind for, and the game marks them with one line of chat. This only
  * reacts to what the game already told you, changes nothing, and only you can see it.
  * PRE: RuneLite starts and stops it; every game event arrives on the client thread.
@@ -96,7 +100,7 @@ public class ImmersiveDropsPlugin extends Plugin
 	/** The size of the blank sidebar icon used if the real one can't be loaded. */
 	static final int FALLBACK_ICON_PIXELS = 16;
 	/** This release, for bug reports. A test keeps it equal to runelite-plugin.properties. */
-	static final String PLUGIN_VERSION = "1.0.1";
+	static final String PLUGIN_VERSION = "1.1.0";
 	/** Where the sidebar button sits among the others; higher goes lower down. */
 	static final int PANEL_PRIORITY = 9;
 	/** Percent to a multiplier: the Effect size slider is in percent. */
@@ -125,11 +129,15 @@ public class ImmersiveDropsPlugin extends Plugin
 
 	/** Pets get this much bigger than the Effect size, since they're the rarest drop of all. */
 	static final double PET_SCALE = 1.4;
+	/** The same for the HD look. Its hearts already open wider, so it needs less. */
+	static final double HD_PET_SCALE = 1.05;
 	/** How many game ticks to wait for a new pet to appear beside you after its message. */
 	static final int PET_WAIT_TICKS = 5;
 
 	/** A new collection log slot is always gold. */
 	static final int LOG_COLOUR = 0xFFD84A;
+	/** What the message for a new collection log slot starts with. */
+	static final String LOG_LEAD = "New collection log: ";
 	/** How many ticks a looted item's name is remembered, so a collection log pop can show its icon. */
 	static final int RECENT_LOOT_TICKS = 10;
 
@@ -168,7 +176,6 @@ public class ImmersiveDropsPlugin extends Plugin
 
 	private NavigationButton navButton;
 	private DropPanel panel;
-	private Props props;
 	// Which tier and pet message the Preview buttons show next.
 	private int previewDropIndex;
 	private int previewPetIndex;
@@ -264,8 +271,9 @@ public class ImmersiveDropsPlugin extends Plugin
 
 	/**
 	 * WHAT: Starts the plugin.
-	 * FUNCTION: It makes the prop manager, clears and adds the overlay, then builds the sidebar panel with its
-	 * NavigationButton, which shows if config.showPanel() is on, and starts fresh with resetState().
+	 * FUNCTION: It adds the overlay, and clears it on the client thread with onClientThread(). Then it
+	 * builds the sidebar panel with its NavigationButton, which shows if config.showPanel() is on, and
+	 * starts fresh with resetState().
 	 * WHY: RuneLite calls this when the plugin is turned on.
 	 * PRE: Called by RuneLite.
 	 * POST: The plugin is listening to game events.
@@ -275,10 +283,12 @@ public class ImmersiveDropsPlugin extends Plugin
 	@Override
 	protected void startUp()
 	{
-		props = new Props(client);
-		overlay.clear();
+		onClientThread("startUp", () ->
+		{
+			overlay.clear();
+			overlay.setRings(config.groundRings());
+		});
 		overlayManager.add(overlay);
-		overlay.getParticles().rings = config.groundRings();
 		panel = new DropPanel(this, config, configManager);
 		navButton = NavigationButton.builder()
 			.tooltip("Immersive Drops")
@@ -311,14 +321,10 @@ public class ImmersiveDropsPlugin extends Plugin
 		{
 			clientToolbar.removeNavigation(navButton);
 		}
-		Props toClear = props;
 		onClientThread("shutDown", () ->
 		{
-			if (toClear != null)
-			{
-				toClear.shutDown();
-			}
 			overlay.clear();
+			overlay.getProps().shutDown();
 		});
 	}
 
@@ -343,8 +349,8 @@ public class ImmersiveDropsPlugin extends Plugin
 
 	/**
 	 * WHAT: Clears effects when you log out, hop or load a new area.
-	 * FUNCTION: Anything other than LOGGED_IN means old positions are useless, so props.clear(null) and overlay.clear()
-	 * remove everything, and a pet being watched for is forgotten.
+	 * FUNCTION: Anything other than LOGGED_IN means old positions are useless, so overlay.clear() removes everything,
+	 * and a pet being watched for is forgotten.
 	 * WHY: Effects only make sense in the area that was loaded.
 	 * PRE: Client thread.
 	 * POST: Effects are cleared.
@@ -359,10 +365,6 @@ public class ImmersiveDropsPlugin extends Plugin
 			if (event.getGameState() == GameState.LOGGED_IN)
 			{
 				return;
-			}
-			if (props != null)
-			{
-				props.clear(null);
 			}
 			overlay.clear();
 			petWatchUntil = -1;
@@ -512,8 +514,8 @@ public class ImmersiveDropsPlugin extends Plugin
 	}
 
 	/**
-	 * WHAT: Moves the rising items, once a frame.
-	 * FUNCTION: props.update(seconds()) moves each along its path, spins and shrinks it, and removes it when done.
+	 * WHAT: Moves the items in the world, once a frame.
+	 * FUNCTION: Props.update() moves each along its path, turns and resizes it, and removes it when done.
 	 * WHY: Running every frame keeps it gliding smoothly.
 	 * PRE: Client thread.
 	 * POST: Props are in their new places.
@@ -523,20 +525,15 @@ public class ImmersiveDropsPlugin extends Plugin
 	@Subscribe
 	public void onBeforeRender(BeforeRender event)
 	{
-		safely("onBeforeRender", () ->
-		{
-			if (props != null)
-			{
-				props.update(seconds());
-			}
-		});
+		safely("onBeforeRender", () -> overlay.getProps().update(DropOverlay.seconds()));
 	}
 
 	/**
-	 * WHAT: Applies Ground rings at once, and shows or hides the sidebar button when "Sidebar panel" changes.
-	 * FUNCTION: It ignores other plugins' settings (CONFIG_GROUP). For groundRings, the particles' rings flag follows it
-	 * and the panel's switch is updated on Swing's thread. For showPanel, clientToolbar.addNavigation() or
-	 * removeNavigation() puts the button in or takes it out.
+	 * WHAT: Applies HD look and Ground rings at once, and shows or hides the sidebar button when
+	 * "Sidebar panel" changes.
+	 * FUNCTION: It ignores other plugins' settings (CONFIG_GROUP). For hdLook, what's playing stops and the panel's
+	 * button changes its words. For groundRings, the overlay follows it and so does the panel's switch. For showPanel,
+	 * clientToolbar.addNavigation() or removeNavigation() puts the button in or takes it out.
 	 * WHY: The setting should work straight away.
 	 * PRE: Any thread.
 	 * POST: The sidebar matches the setting.
@@ -552,12 +549,23 @@ public class ImmersiveDropsPlugin extends Plugin
 			{
 				return;
 			}
+			DropPanel shown = panel;
+			if ("hdLook".equals(event.getKey()))
+			{
+				// The two looks never play at once: whatever is showing stops, and the panel's button agrees.
+				boolean on = config.hdLook();
+				onClientThread("look", overlay::clear);
+				if (shown != null)
+				{
+					SwingUtilities.invokeLater(() -> safely("look button", () -> shown.showLook(on)));
+				}
+				return;
+			}
 			if ("groundRings".equals(event.getKey()))
 			{
 				// Applies at once: new rings stop, rings already showing vanish, and the panel's switch agrees.
 				boolean on = config.groundRings();
-				overlay.getParticles().rings = on;
-				DropPanel shown = panel;
+				onClientThread("rings", () -> overlay.setRings(on));
 				if (shown != null)
 				{
 					SwingUtilities.invokeLater(() -> safely("ring switch", () -> shown.showRings(on)));
@@ -602,7 +610,7 @@ public class ImmersiveDropsPlugin extends Plugin
 			int step = previewDropIndex++ % PREVIEW_TIERS.length;
 			int itemId = PREVIEW_ITEMS[step];
 			LocalPoint at = player.getLocalLocation();
-			LocalPoint beside = new LocalPoint(at.getX() + Units.TILE_SIZE, at.getY(), at.getWorldView());
+			LocalPoint beside = new LocalPoint(at.getX() + GameUnits.TILE_SIZE, at.getY(), at.getWorldView());
 			long value = Drops.stackValue(itemManager.getItemPrice(itemId), 1);
 			dropMoment(PREVIEW_TIERS[step], itemId, 1, value, beside, true);
 		});
@@ -634,9 +642,9 @@ public class ImmersiveDropsPlugin extends Plugin
 			if (pet == Drops.Pet.FOLLOWER)
 			{
 				NPC follower = client.getFollower();
+				LocalPoint you = player.getLocalLocation();
 				LocalPoint at = follower != null && follower.getLocalLocation() != null ? follower.getLocalLocation()
-					: new LocalPoint(player.getLocalLocation().getX() + Units.TILE_SIZE, player.getLocalLocation().getY(),
-					player.getLocalLocation().getWorldView());
+					: new LocalPoint(you.getX() + GameUnits.TILE_SIZE, you.getY(), you.getWorldView());
 				petArrives(at.getX(), at.getY(), follower != null ? follower.getName() : null);
 			}
 		});
@@ -717,15 +725,14 @@ public class ImmersiveDropsPlugin extends Plugin
 	}
 
 	/**
-	 * WHAT: A drop's moment: a beam on the loot, a celebration in your style, the item rising, a pop and maybe a chat line.
-	 * FUNCTION: colour is the tier's, and size is the Effect size times the tier's scale (if Scale with the tier is
-	 * on). With Beam on the loot on, beam() rises from tile (a taller pillar for huge). Celebrations.play() plays your
-	 * style (Treasure, Beacon or Comet) between you and the loot. With Item rises on, great and huge drops lift the item
-	 * out of the loot with riseItem(). The pop reads like "Great drop: Abyssal whip (1.5m)", and a huge drop that isn't
-	 * a preview posts "Huge drop! Abyssal whip worth 1.5m." if Huge drop message is on.
+	 * WHAT: A drop's moment, in the look you picked, and maybe a chat line.
+	 * FUNCTION: It gathers what both looks need: where the loot is, the tier's colour, and the size, which is the
+	 * Effect size times the tier's own size if Scale with the tier is on. Then hdDrop() or originalDrop() plays it. A
+	 * huge drop that isn't a preview posts "Huge drop! Abyssal whip worth 1.5m." if Huge drop message is on.
 	 * WHY: Each tier should feel bigger than the last, and the loot itself should be part of it.
-	 * PRE: Client thread. tier isn't NONE. tile may be null (then the loot effects play where you stand).
-	 * POST: Particles, maybe a prop, a pop and maybe a chat line are added.
+	 * PRE: Client thread. tier isn't NONE. tile may be null. If it is, or if it's in another world view than you
+	 * (you're on a boat and the loot isn't), the loot effects play where you stand.
+	 * POST: The moment plays, and maybe a chat line is added.
 	 * RETURN: Nothing.
 	 * THROWS: Nothing.
 	 */
@@ -737,29 +744,87 @@ public class ImmersiveDropsPlugin extends Plugin
 			return;
 		}
 		WorldView wv = viewOf(player);
-		overlay.setView(wv.getId(), wv.getPlane());
 		LocalPoint me = player.getLocalLocation();
-		LocalPoint loot = tile != null ? tile : me;
-		int colour = tierColour(tier);
+		prepare(wv, me);
+		LocalPoint loot = tile != null && tile.getWorldView() == me.getWorldView() ? tile : me;
 		double size = effectSize() * (config.scaleWithTier() ? tier.scale : 1.0);
-		Particles p = overlay.getParticles();
-		p.rings = config.groundRings();
-		if (config.lootBeam())
-		{
-			beam(p, loot.getX(), loot.getY(), colour, size, tier == Drops.Tier.HUGE);
-		}
-		Celebrations.play(config.effectStyle(), p, me.getX(), me.getY(), loot.getX(), loot.getY(), colour, size, tier);
-		if (tier != Drops.Tier.GOOD && config.itemRises())
-		{
-			riseItem(itemId, loot, wv);
-		}
+		DropScene scene = new DropScene(loot.getX(), loot.getY(), tierColour(tier), size, effectSize(), tier.step());
 		String name = client.getItemDefinition(itemId).getName();
-		overlay.addPop(new DropOverlay.Pop(itemId, Drops.popText(tier, name, quantity, value), me.getX(), me.getY(),
-			wv.getPlane(), seconds()));
+		if (config.hdLook())
+		{
+			hdDrop(tier, scene, wv, itemId, Drops.itemText(name, quantity), value);
+		}
+		else
+		{
+			originalDrop(tier, scene, wv, me, itemId, Drops.popText(tier, name, quantity, value));
+		}
 		if (tier == Drops.Tier.HUGE && !preview && config.hugeMessage())
 		{
 			say("Huge drop! ", Drops.hugeChat(name, quantity, value));
 		}
+	}
+
+	/**
+	 * WHAT: Gets the overlay ready for a new moment.
+	 * FUNCTION: Tells it which world view and floor you're on, where you are, and whether rings are shown.
+	 * WHY: Every moment around you starts with this.
+	 * PRE: Client thread. wv and me aren't null.
+	 * POST: The overlay draws in the right place.
+	 * RETURN: Nothing.
+	 * THROWS: Nothing.
+	 */
+	private void prepare(WorldView wv, LocalPoint me)
+	{
+		overlay.setView(wv.getId(), wv.getPlane());
+		overlay.setRings(config.groundRings());
+		overlay.getShow().moveYou(me.getX(), me.getY());
+	}
+
+	/**
+	 * WHAT: A drop in the HD look.
+	 * FUNCTION: HdShow plays your style with the beam and the floating item if those are on, and its message. The same
+	 * settings decide what plays as in the original look.
+	 * WHY: The HD look changes how a drop looks, never when it plays.
+	 * PRE: Client thread, after prepare(). itemText is the item's name, with how many for a stack.
+	 * POST: The build-up starts.
+	 * RETURN: Nothing.
+	 * THROWS: Nothing.
+	 */
+	private void hdDrop(Drops.Tier tier, DropScene scene, WorldView wv, int itemId, String itemText, long value)
+	{
+		HdShow show = overlay.getShow();
+		int floating = config.itemRises() ? itemId : HdShow.NO_ITEM;
+		show.drop(scene, config.effectStyle(), config.lootBeam(), floating, wv.getId(), wv.getPlane());
+		show.dropWords(scene, config.effectStyle(), tier.label, itemText, value, itemId);
+	}
+
+	/**
+	 * WHAT: A drop in the original look.
+	 * FUNCTION: With Beam on the loot on, beam() rises from the loot (a taller pillar for huge). Celebrations.play()
+	 * plays your style between you and the loot. With Item rises on, great and huge drops lift the item out of the loot
+	 * with riseItem(). The pop reads like "Great drop: Abyssal whip (1.5m)".
+	 * WHY: Exactly as it was before the HD look, for anyone who prefers it.
+	 * PRE: Client thread, after prepare(). me is where you are.
+	 * POST: Particles, maybe a prop and a pop are added.
+	 * RETURN: Nothing.
+	 * THROWS: Nothing.
+	 */
+	private void originalDrop(Drops.Tier tier, DropScene scene, WorldView wv, LocalPoint me, int itemId, String popText)
+	{
+		Particles p = overlay.getParticles();
+		if (config.lootBeam())
+		{
+			beam(p, scene.lootX, scene.lootY, scene.rgb, scene.size, tier == Drops.Tier.HUGE);
+		}
+		Celebrations.play(config.effectStyle(), p, me.getX(), me.getY(), scene.lootX, scene.lootY, scene.rgb,
+			scene.size,
+			tier);
+		if (tier != Drops.Tier.GOOD && config.itemRises())
+		{
+			riseItem(itemId, scene.lootX, scene.lootY, wv);
+		}
+		overlay.addPop(new DropOverlay.Pop(itemId, popText, me.getX(), me.getY(), wv.getPlane(),
+			DropOverlay.seconds()));
 	}
 
 	/**
@@ -791,36 +856,33 @@ public class ImmersiveDropsPlugin extends Plugin
 	/**
 	 * WHAT: The item rises out of the loot, spins and hovers, then shrinks away.
 	 * FUNCTION: props.launch() lifts the item's model from RISE_START_HEIGHT to RISE_HEIGHT above the loot over
-	 * RISE_SECONDS, spinning at RISE_SPIN. It hovers until HOVER_SECONDS later, and Props.resize() grows it in and
+	 * RISE_SECONDS, spinning at RISE_SPIN. It hovers until HOVER_SECONDS later, and Prop.resize() grows it in and
 	 * shrinks it out.
 	 * WHY: Seeing the actual item come out of the pile makes the drop feel real.
-	 * PRE: Client thread. loot is where the drop landed.
+	 * PRE: Client thread. (x, y) is where the drop landed.
 	 * POST: A prop may be added.
 	 * RETURN: Nothing.
 	 * THROWS: Nothing.
 	 */
-	private void riseItem(int itemId, LocalPoint loot, WorldView wv)
+	private void riseItem(int itemId, double x, double y, WorldView wv)
 	{
-		if (props == null)
-		{
-			return;
-		}
+		Props props = overlay.getProps();
 		props.setView(wv.getId());
-		double now = seconds();
-		Props.Prop prop = props.launch(props.itemModel(itemId, Units.NORMAL_SCALE, 0), Props.Group.FLOATING, wv.getPlane(),
-			loot.getX(), loot.getY(), RISE_START_HEIGHT, loot.getX(), loot.getY(), RISE_HEIGHT, 0, RISE_SECONDS, false, 0, now);
+		double now = DropOverlay.seconds();
+		Prop prop = props.launch(props.getModels().item(itemId, GameUnits.NORMAL_SCALE, 0), PropGroup.FLOATING,
+			wv.getPlane(), x, y, RISE_START_HEIGHT, x, y, RISE_HEIGHT, 0, RISE_SECONDS, false, 0, now);
 		if (prop != null)
 		{
 			prop.spinPerSecond = RISE_SPIN;
 			prop.expires = now + RISE_SECONDS + HOVER_SECONDS;
-			Props.resize(prop, itemId, Units.NORMAL_SCALE, RISE_GROW_SECONDS, RISE_SHRINK_SECONDS);
+			prop.resize(itemId, GameUnits.NORMAL_SCALE, RISE_GROW_SECONDS, RISE_SHRINK_SECONDS);
 		}
 	}
 
 	/**
 	 * WHAT: A pet's celebration around you, and its chat line.
-	 * FUNCTION: Celebrations.pet() plays a ring of hearts in the pet colour, sized PET_SCALE times the Effect size
-	 * (fewer hearts for a pet you already have). The pop says "New pet!", "New pet! It's in your backpack" or "You
+	 * FUNCTION: HdShow.pet() or Celebrations.pet() plays hearts in the pet colour, a bit bigger than the Effect size
+	 * (fewer hearts for a pet you already have). The message says "New pet!", "New pet! It's in your backpack" or "You
 	 * would have got a pet!", and unless it's a preview, Pet message posts Drops.petChat() in your chat.
 	 * WHY: A pet is the rarest thing there is, and it's loved, so it gets hearts rather than sparks.
 	 * PRE: Client thread.
@@ -836,14 +898,21 @@ public class ImmersiveDropsPlugin extends Plugin
 			return;
 		}
 		WorldView wv = viewOf(player);
-		overlay.setView(wv.getId(), wv.getPlane());
 		LocalPoint me = player.getLocalLocation();
-		Particles p = overlay.getParticles();
-		p.rings = config.groundRings();
-		Celebrations.pet(p, me.getX(), me.getY(), rgb(config.petColour()), effectSize() * PET_SCALE, pet == Drops.Pet.DUPLICATE);
+		prepare(wv, me);
+		int colour = rgb(config.petColour());
+		boolean again = pet == Drops.Pet.DUPLICATE;
 		String text = pet == Drops.Pet.FOLLOWER ? "New pet!" : pet == Drops.Pet.BACKPACK ? "New pet! It's in your backpack"
 			: "You would have got a pet!";
-		overlay.addPop(new DropOverlay.Pop(-1, text, me.getX(), me.getY(), wv.getPlane(), seconds()));
+		if (config.hdLook())
+		{
+			overlay.getShow().pet(colour, effectSize() * HD_PET_SCALE, again, text);
+		}
+		else
+		{
+			Celebrations.pet(overlay.getParticles(), me.getX(), me.getY(), colour, effectSize() * PET_SCALE, again);
+			overlay.addPop(new DropOverlay.Pop(-1, text, me.getX(), me.getY(), wv.getPlane(), DropOverlay.seconds()));
+		}
 		if (!preview && config.petMessage())
 		{
 			say("", Drops.petChat(pet));
@@ -852,8 +921,8 @@ public class ImmersiveDropsPlugin extends Plugin
 
 	/**
 	 * WHAT: A puff of hearts where your new pet appears.
-	 * FUNCTION: Celebrations.petArrives() at (x, y) in the pet colour, and a pop saying "Welcome, Baby mole!" (or just
-	 * "Welcome!" if the name isn't known).
+	 * FUNCTION: HdShow.petArrives() or Celebrations.petArrives() at (x, y) in the pet colour, and a message saying
+	 * "Welcome, Baby mole!" (or just "Welcome!" if the name isn't known).
 	 * WHY: The moment the pet shows up beside you is the best part.
 	 * PRE: Client thread. (x, y) is the pet's spot.
 	 * POST: Particles and a pop are added.
@@ -868,15 +937,24 @@ public class ImmersiveDropsPlugin extends Plugin
 			return;
 		}
 		WorldView wv = viewOf(player);
-		Celebrations.petArrives(overlay.getParticles(), x, y, rgb(config.petColour()), effectSize());
+		int colour = rgb(config.petColour());
 		String text = name == null || name.isEmpty() ? "Welcome!" : "Welcome, " + Drops.stripTags(name) + "!";
-		overlay.addPop(new DropOverlay.Pop(-1, text, x, y, wv.getPlane(), seconds()));
+		if (config.hdLook())
+		{
+			overlay.getShow().petArrives(x, y, colour, effectSize(), text);
+		}
+		else
+		{
+			Celebrations.petArrives(overlay.getParticles(), x, y, colour, effectSize());
+			overlay.addPop(new DropOverlay.Pop(-1, text, x, y, wv.getPlane(), DropOverlay.seconds()));
+		}
 	}
 
 	/**
-	 * WHAT: A gold crown for a new collection log slot.
-	 * FUNCTION: Celebrations.collectionLog() around you in LOG_COLOUR, and a pop "New collection log: Abyssal whip"
-	 * with the item's icon if it was just looted (itemId above 0).
+	 * WHAT: A gold celebration for a new collection log slot.
+	 * FUNCTION: HdShow.log() opens the log book above you and drops the item in, or Celebrations.collectionLog() throws
+	 * a gold crown. The message says "New collection log: Abyssal whip", with the item's icon if it was just looted
+	 * (itemId above 0).
 	 * WHY: A new slot matters even for an item with no price.
 	 * PRE: Client thread. itemId is -1 when the icon isn't known.
 	 * POST: Particles and a pop are added.
@@ -891,13 +969,18 @@ public class ImmersiveDropsPlugin extends Plugin
 			return;
 		}
 		WorldView wv = viewOf(player);
-		overlay.setView(wv.getId(), wv.getPlane());
 		LocalPoint me = player.getLocalLocation();
-		Particles p = overlay.getParticles();
-		p.rings = config.groundRings();
-		Celebrations.collectionLog(p, me.getX(), me.getY(), LOG_COLOUR, effectSize());
-		overlay.addPop(new DropOverlay.Pop(itemId, "New collection log: " + item, me.getX(), me.getY(), wv.getPlane(),
-			seconds()));
+		prepare(wv, me);
+		if (config.hdLook())
+		{
+			overlay.getShow().log(LOG_COLOUR, effectSize(), LOG_LEAD, item, itemId, wv.getId(), wv.getPlane());
+		}
+		else
+		{
+			Celebrations.collectionLog(overlay.getParticles(), me.getX(), me.getY(), LOG_COLOUR, effectSize());
+			overlay.addPop(new DropOverlay.Pop(itemId, LOG_LEAD + item, me.getX(), me.getY(), wv.getPlane(),
+				DropOverlay.seconds()));
+		}
 	}
 
 	/**
@@ -992,19 +1075,5 @@ public class ImmersiveDropsPlugin extends Plugin
 	{
 		WorldView wv = player == null ? null : player.getWorldView();
 		return wv != null ? wv : client.getTopLevelWorldView();
-	}
-
-	/**
-	 * WHAT: The current time in seconds.
-	 * FUNCTION: System.nanoTime() / 1e9 turns nanoseconds into seconds.
-	 * WHY: Every animation is timed on this one clock.
-	 * PRE: None.
-	 * POST: Nothing changes.
-	 * RETURN: seconds, with fractions
-	 * THROWS: Nothing.
-	 */
-	private static double seconds()
-	{
-		return System.nanoTime() / 1e9;
 	}
 }

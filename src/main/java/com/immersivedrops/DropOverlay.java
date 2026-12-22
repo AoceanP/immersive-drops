@@ -24,6 +24,8 @@
  */
 package com.immersivedrops;
 
+import com.immersivedrops.kit.core.Motion;
+import com.immersivedrops.kit.props.Props;
 import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -32,6 +34,7 @@ import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Paint;
 import java.awt.RadialGradientPaint;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Stroke;
 import java.awt.geom.AffineTransform;
@@ -46,7 +49,10 @@ import java.util.List;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.Perspective;
+import net.runelite.api.Player;
 import net.runelite.api.Point;
+import net.runelite.api.WorldEntity;
+import net.runelite.api.WorldView;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.FontManager;
@@ -57,9 +63,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * WHAT: The drawing layer on top of the game: the drop effects' particles and the pops that rise over you.
- * FUNCTION: Every frame RuneLite calls render(). It moves the particles by however much time has passed, draws
- * each one with drawParticle(), then draws the pops with drawPop(). It stops early when there's nothing to draw.
+ * WHAT: The drawing layer on top of the game, for both looks.
+ * FUNCTION: Every frame RuneLite calls render(). It moves everything by however much time has passed and draws it. The
+ * original look is the particles, drawn with drawParticle(), and the pops, drawn with drawPop(). The HD look is all in
+ * HdShow. It stops early when there's nothing to draw.
  * WHY: Light, glints and rising text are cheap to draw as an overlay, and they move smoothly at any frame rate.
  * PRE: Everything runs on the client thread, the same thread that adds particles and pops.
  * POST: Particles and pops age with real time and are removed when they're done.
@@ -110,6 +117,10 @@ class DropOverlay extends Overlay
 
 	/** How long an item pop lasts, in seconds. */
 	static final double POP_SECONDS = 1.3;
+	/** How far apart the two spots are that show a boat's turn, in local units. Further apart is more exact. */
+	private static final int TURN_REACH = 1024;
+	/** Nanoseconds in a second. */
+	private static final double NANOS_PER_SECOND = 1e9;
 	/** How high a pop starts above where it was placed, and how far it rises. */
 	static final int POP_HEIGHT = 150;
 	static final int POP_RISE = 40;
@@ -159,6 +170,10 @@ class DropOverlay extends Overlay
 	private final ItemManager itemManager;
 	private final Particles particles = new Particles(7);
 	private final List<Pop> pops = new ArrayList<>();
+	/** The real game items both looks put in the world. */
+	private final Props props;
+	/** The HD look. */
+	private final HdShow show;
 	private int plane;
 	private int view = -1;
 	private long lastNanos;
@@ -166,7 +181,7 @@ class DropOverlay extends Overlay
 	/**
 	 * WHAT: Sets the overlay up to draw over the world.
 	 * FUNCTION: OverlayPosition.DYNAMIC and OverlayLayer.ABOVE_SCENE draw it over the game world, and PRIORITY_LOW
-	 * keeps it under RuneLite's more important overlays.
+	 * keeps it under RuneLite's more important overlays. It also makes the items and the HD look.
 	 * WHY: The ceremony belongs in the world, on top of the game but out of the way of other overlays.
 	 * PRE: Made by RuneLite's injector when the plugin starts.
 	 * POST: The overlay is ready; it draws once the plugin adds it to the overlay manager.
@@ -178,6 +193,8 @@ class DropOverlay extends Overlay
 	{
 		this.client = client;
 		this.itemManager = itemManager;
+		this.props = new Props(client);
+		this.show = new HdShow(this::projectSpot, props, DropOverlay::seconds);
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.ABOVE_SCENE);
 		setPriority(Overlay.PRIORITY_LOW);
@@ -198,8 +215,66 @@ class DropOverlay extends Overlay
 	}
 
 	/**
+	 * WHAT: The real game items the plugin puts in the world.
+	 * FUNCTION: return props;
+	 * WHY: The original look's rising item and the HD look's items share one set, so clearing it clears both.
+	 * PRE: None.
+	 * POST: Nothing changes.
+	 * RETURN: the items
+	 * THROWS: Nothing.
+	 */
+	Props getProps()
+	{
+		return props;
+	}
+
+	/**
+	 * WHAT: The HD look.
+	 * FUNCTION: return show;
+	 * WHY: The plugin tells it what happened.
+	 * PRE: None.
+	 * POST: Nothing changes.
+	 * RETURN: the HD look
+	 * THROWS: Nothing.
+	 */
+	HdShow getShow()
+	{
+		return show;
+	}
+
+	/**
+	 * WHAT: The time everything in the world runs on.
+	 * FUNCTION: System.nanoTime() in seconds.
+	 * WHY: Items, pops and the HD look all have to use the same clock.
+	 * PRE: None.
+	 * POST: Nothing changes.
+	 * RETURN: seconds since some fixed moment
+	 * THROWS: Nothing.
+	 */
+	static double seconds()
+	{
+		return System.nanoTime() / NANOS_PER_SECOND;
+	}
+
+	/**
+	 * WHAT: Turns the rings on the ground on or off, in both looks.
+	 * FUNCTION: Tells the original look's particles and the HD look.
+	 * WHY: One setting for every ring.
+	 * PRE: Client thread.
+	 * POST: Rings already showing are gone when it's off.
+	 * RETURN: Nothing.
+	 * THROWS: Nothing.
+	 */
+	void setRings(boolean shown)
+	{
+		particles.rings = shown;
+		show.setRings(shown);
+	}
+
+	/**
 	 * WHAT: Sets which worldview and floor effects are drawn on.
-	 * FUNCTION: It stores both; project() uses them to place things on screen.
+	 * FUNCTION: It stores both; project() uses them to place things on screen. If they changed, the HD look and its
+	 * items stop, because what was playing belongs to the old place.
 	 * WHY: On a boat everything belongs to the boat's worldview, and on a different floor the projection must use
 	 * that floor, or effects would appear in the wrong place.
 	 * PRE: view is a worldview id; plane is the floor (0 to 3).
@@ -209,6 +284,12 @@ class DropOverlay extends Overlay
 	 */
 	void setView(int view, int plane)
 	{
+		boolean moved = this.view != view || this.plane != plane;
+		if (moved && !show.isQuiet())
+		{
+			show.clear();
+			props.clear(null);
+		}
 		this.view = view;
 		this.plane = plane;
 	}
@@ -271,7 +352,7 @@ class DropOverlay extends Overlay
 
 	/**
 	 * WHAT: Removes everything drawn.
-	 * FUNCTION: It empties the particles and the pops.
+	 * FUNCTION: It empties the particles, the pops, the HD look and the items in the world.
 	 * WHY: Logging out, hopping worlds or a new map means none of it is in the right place any more.
 	 * PRE: Client thread.
 	 * POST: Nothing is drawn until new effects play.
@@ -282,13 +363,14 @@ class DropOverlay extends Overlay
 	{
 		particles.clear();
 		pops.clear();
+		show.clear();
+		props.clear(null);
 	}
 
 	/**
 	 * WHAT: Draws one frame of effects.
-	 * FUNCTION: dt is the time since the last frame, from System.nanoTime(), and particles.update(dt) moves
-	 * everything by that much. If there are no particles or pops it returns straight away. Otherwise it
-	 * draws every particle, then every pop younger than POP_SECONDS, removing older ones. Each one is drawn through
+	 * FUNCTION: dt is the time since the last frame, from System.nanoTime(). Both looks move on by that much. If
+	 * there's nothing to draw it returns straight away. Otherwise drawOriginal() and the HD look draw, each through
 	 * guardedDraw(), so one that fails is skipped and the rest still show.
 	 * WHY: RuneLite calls this every frame. Moving things by real time keeps the motion smooth whatever the frame
 	 * rate is.
@@ -301,19 +383,128 @@ class DropOverlay extends Overlay
 	public Dimension render(Graphics2D g)
 	{
 		long nanos = System.nanoTime();
-		double dt = lastNanos == 0 ? 0 : (nanos - lastNanos) / 1e9;
+		double dt = lastNanos == 0 ? 0 : (nanos - lastNanos) / NANOS_PER_SECOND;
 		lastNanos = nanos;
 		particles.update(dt);
-		if (particles.getLive().isEmpty() && pops.isEmpty())
+		moveShow(dt);
+		boolean quiet = show.isQuiet();
+		if (particles.getLive().isEmpty() && pops.isEmpty() && quiet)
 		{
 			return null;
 		}
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		drawOriginal(g, nanos / NANOS_PER_SECOND);
+		if (!quiet)
+		{
+			guardedDraw(g, () -> show.drawLight(g));
+			guardedDraw(g, () -> show.drawWords(g, FontManager.getRunescapeBoldFont(), itemManager::getImage,
+				gameArea()));
+		}
+		return null;
+	}
+
+	/**
+	 * WHAT: Moves the HD look on by one frame.
+	 * FUNCTION: Tells it where you are now, if you're still in the world view it plays in, and which way
+	 * the camera faces there.
+	 * WHY: Coins, ribbons and messages follow you while you walk.
+	 * PRE: Client thread. dt is in seconds.
+	 * POST: The HD look is up to date. If it fails it's cleared, so it can't fail again on every frame.
+	 * RETURN: Nothing.
+	 * THROWS: Nothing; RuntimeExceptions are caught.
+	 */
+	private void moveShow(double dt)
+	{
+		if (show.isQuiet())
+		{
+			return;
+		}
+		try
+		{
+			Player you = client.getLocalPlayer();
+			LocalPoint at = you == null ? null : you.getLocalLocation();
+			if (at != null && at.getWorldView() == view)
+			{
+				show.moveYou(at.getX(), at.getY());
+			}
+			show.update(dt, client.getCameraYaw() * Perspective.UNIT14 - boatTurn());
+		}
+		catch (RuntimeException e)
+		{
+			LOG.debug("Stopped the HD look after an error", e);
+			show.clear();
+		}
+	}
+
+	/**
+	 * WHAT: How far the boat the HD look plays on is turned.
+	 * FUNCTION: Asks the game where the boat's own east ends up in the main world. Off a boat there's no turn.
+	 * WHY: Spots on a boat turn with it, but the camera's angle belongs to the main world. Without this the big heart
+	 * would be side-on, and lights the wrong size, on a boat that has turned.
+	 * PRE: Client thread.
+	 * POST: Nothing changes.
+	 * RETURN: the turn in radians
+	 * THROWS: Nothing.
+	 */
+	private double boatTurn()
+	{
+		if (view == WorldView.TOPLEVEL)
+		{
+			return 0;
+		}
+		WorldEntity boat = client.getTopLevelWorldView().worldEntities().byIndex(view);
+		if (boat == null)
+		{
+			return 0;
+		}
+		return turnBetween(boat.transformToMainWorld(new LocalPoint(0, 0, view)),
+			boat.transformToMainWorld(new LocalPoint(TURN_REACH, 0, view)));
+	}
+
+	/**
+	 * WHAT: The direction from one spot to another.
+	 * FUNCTION: The angle of the line between them: 0 is east and a quarter turn is north.
+	 * WHY: Used by boatTurn(). Kept static so it can be tested.
+	 * PRE: Either may be null.
+	 * POST: Nothing changes.
+	 * RETURN: the angle in radians, or 0 without both spots
+	 * THROWS: Nothing.
+	 */
+	static double turnBetween(LocalPoint from, LocalPoint to)
+	{
+		return from == null || to == null ? 0 : Math.atan2(to.getY() - from.getY(), to.getX() - from.getX());
+	}
+
+	/**
+	 * WHAT: The part of the screen the game is drawn on.
+	 * FUNCTION: The viewport's corner and size, from the client.
+	 * WHY: Messages are kept inside it.
+	 * PRE: Client thread.
+	 * POST: Nothing changes.
+	 * RETURN: the area, in pixels
+	 * THROWS: Nothing.
+	 */
+	private Rectangle gameArea()
+	{
+		return new Rectangle(client.getViewportXOffset(), client.getViewportYOffset(), client.getViewportWidth(),
+			client.getViewportHeight());
+	}
+
+	/**
+	 * WHAT: Draws the original look: every particle, then every pop.
+	 * FUNCTION: Pops older than POP_SECONDS are removed. Each one is drawn through guardedDraw().
+	 * WHY: Exactly as it was before the HD look came along.
+	 * PRE: Client thread, while rendering. now is in seconds.
+	 * POST: Finished pops are gone.
+	 * RETURN: Nothing.
+	 * THROWS: Nothing.
+	 */
+	private void drawOriginal(Graphics2D g, double now)
+	{
 		for (Particles.Particle p : particles.getLive())
 		{
 			guardedDraw(g, () -> drawParticle(g, p));
 		}
-		double now = nanos / 1e9;
 		Iterator<Pop> it = pops.iterator();
 		while (it.hasNext())
 		{
@@ -326,18 +517,8 @@ class DropOverlay extends Overlay
 			}
 			guardedDraw(g, () -> drawPop(g, pop, age));
 		}
-		return null;
 	}
 
-	/**
-	 * WHAT: Turns a spot in the world into a spot on the screen.
-	 * FUNCTION: Perspective.localToCanvas() turns a world spot and height into a spot on your screen.
-	 * WHY: Everything the overlay draws lives in the world but is painted on the flat screen.
-	 * PRE: Client thread. (x, y) are local units; z is the height above the ground.
-	 * POST: Nothing changes.
-	 * RETURN: the screen point, or null when it's off screen or behind the camera
-	 * THROWS: Nothing.
-	 */
 	/**
 	 * WHAT: Draws one thing, and puts the drawing settings back afterwards even if it fails.
 	 * FUNCTION: It saves g's transform, composite (transparency), paint and stroke, runs draw inside a try, and restores
@@ -372,10 +553,47 @@ class DropOverlay extends Overlay
 		}
 	}
 
+	/**
+	 * WHAT: Turns a spot in the world into a spot on the screen.
+	 * FUNCTION: Perspective.localToCanvas() turns a world spot and height into a spot on your screen.
+	 * WHY: Everything the overlay draws lives in the world but is painted on the flat screen.
+	 * PRE: Client thread. (x, y) are local units; z is the height above the ground.
+	 * POST: Nothing changes.
+	 * RETURN: the screen point, or null when it's off screen or behind the camera
+	 * THROWS: Nothing.
+	 */
 	private Point project(double x, double y, double z)
 	{
 		LocalPoint lp = new LocalPoint((int) x, (int) y, view);
 		return Perspective.localToCanvas(client, lp, plane, (int) z);
+	}
+
+	/**
+	 * WHAT: Where a spot in the world is on screen, for the HD look.
+	 * FUNCTION: As project(), but as the kind of point the kit takes. A spot that isn't a real number, or that the game
+	 * can't place, is nowhere.
+	 * WHY: The kit asks for it hundreds of times a frame, so one bad spot mustn't stop the rest.
+	 * PRE: Client thread.
+	 * POST: Nothing changes.
+	 * RETURN: the spot on screen, or null if it isn't on it
+	 * THROWS: Nothing.
+	 */
+	private Point2D projectSpot(double x, double y, double z)
+	{
+		if (!Double.isFinite(x + y + z))
+		{
+			return null;
+		}
+		try
+		{
+			Point at = project(x, y, z);
+			return at == null ? null : new Point2D.Double(at.getX(), at.getY());
+		}
+		catch (RuntimeException e)
+		{
+			LOG.debug("Could not place a spot on screen", e);
+			return null;
+		}
 	}
 
 	/**

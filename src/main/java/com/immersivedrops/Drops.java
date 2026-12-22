@@ -99,6 +99,20 @@ final class Drops
 			this.scale = scale;
 			this.label = label;
 		}
+
+		/**
+		 * WHAT: How far above a good drop this tier is.
+		 * FUNCTION: 0 for good, 1 for great and 2 for huge.
+		 * WHY: The HD look counts up with it: more ribbons, more comets, more lights.
+		 * PRE: Not NONE, which has no effects.
+		 * POST: Nothing changes.
+		 * RETURN: 0, 1 or 2
+		 * THROWS: Nothing.
+		 */
+		int step()
+		{
+			return ordinal() - GOOD.ordinal();
+		}
 	}
 
 	/**
@@ -248,8 +262,21 @@ final class Drops
 	 */
 	static String popText(Tier tier, String name, int quantity, long value)
 	{
-		String item = quantity > 1 ? quantity + " x " + name : name;
-		return tier.label + ": " + item + " (" + shortValue(value) + ")";
+		return tier.label + ": " + itemText(name, quantity) + " (" + shortValue(value) + ")";
+	}
+
+	/**
+	 * WHAT: An item's name, with how many there are for a stack.
+	 * FUNCTION: "N x " in front of the name when there's more than one.
+	 * WHY: The pop, the chat line and the HD message all write it the same way.
+	 * PRE: name is not null.
+	 * POST: Nothing changes.
+	 * RETURN: such as "Abyssal whip" or "500 x Dragon bones"
+	 * THROWS: Nothing.
+	 */
+	static String itemText(String name, int quantity)
+	{
+		return quantity > 1 ? quantity + " x " + name : name;
 	}
 
 	/**
@@ -263,8 +290,7 @@ final class Drops
 	 */
 	static String hugeChat(String name, int quantity, long value)
 	{
-		String item = quantity > 1 ? quantity + " x " + name : name;
-		return item + " worth " + shortValue(value) + ".";
+		return itemText(name, quantity) + " worth " + shortValue(value) + ".";
 	}
 
 	/**

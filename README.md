@@ -6,32 +6,39 @@ Part of the Immersive series, with Immersive Skilling, Immersive Questing and Im
 
 ## What you'll see
 
-Every drop worth celebrating gets a beam of light on the loot, a celebration in your chosen style, and a pop such as "Great drop: Abyssal whip (1.5m)". The bigger the drop, the bigger all of it gets.
+With the default settings, every drop worth celebrating gets a beam of light on the loot, a celebration in your chosen style, and a message such as "Great drop: Abyssal whip (1.5m)". The bigger the drop, the bigger all of it gets.
 
 - **Good drop** (100k by default): green.
-- **Great drop** (1m by default): orange, and the item itself rises out of the loot and spins.
-- **Huge drop** (10m by default): purple, a tall pillar of light showering stars, the biggest celebration, and a chat message: "Huge drop! Abyssal whip worth 1.5m."
-- **Pet:** a ring of hearts rises around you with "New pet!" and a chat message, then a puff of hearts right on your pet as it appears, with "Welcome, Baby mole!". A pet in your backpack and one you already own get their own pops and messages.
-- **New collection log slot:** a gold crown of glints thrown out around you, with "New collection log: ..." and the item's icon. This catches rare untradeables that have no price.
+- **Great drop** (1m by default): orange, and the item itself rises out of the loot and floats there with lights circling round it.
+- **Huge drop** (10m by default): purple, a tall beam, the biggest celebration, and a chat message: "Huge drop! Dragon warhammer worth 15m."
+- **Pet:** hearts open round you like a flower with "New pet!" and a chat message, and one big heart is drawn above your head. Then light gathers round your pet as it appears, with rising hearts and "Welcome, Baby mole!". A pet in your backpack gets its own message, and one you already own gets a quiet ring of six hearts.
+- **New collection log slot:** the collection log opens above you and the new item drops into it while a ring of light closes round you, with "New collection log: ..." and the item's icon. This catches rare untradeables that have no price.
+
+## HD look
+
+The HD look is on by default, and it's what this page describes. Every drop builds up before it bursts, and a huge one builds up the longest. The item floats and then sinks back into the loot. The message sits above your head with the tier in its own colour, and the value counts up to the burst.
+
+Prefer how it was before? Press **Use original look** at the top of the panel, and **Use HD look** to go back. It only changes how things look: the same drops, pets and log slots set it off, and every setting works in both.
 
 ## Styles
 
 Pick how drops celebrate, with the Style buttons in the panel or in the settings:
 
-- **Treasure:** a fountain of gold coins bursts out of the loot and rains down around you, flipping as they fly and bouncing as they land. Huge drops come in three waves.
-- **Beacon:** a spiral of light winds up around you and throws a crown of stars from the top. Huge drops get a double spiral.
-- **Comet:** a glowing comet streaks out of the sky and crashes onto your loot with shockwave rings, sparks and coins. Great drops bring two comets, huge drops three.
+- **Treasure:** a fountain of gold coins bursts out of the loot, bounces and lands, then streams over to you. Great and huge drops leave a heap of real coins beside the loot, and huge drops come in three waves.
+- **Beacon:** ribbons of light wind up around you and close at the top in a star and a crown of light. Good drops get one ribbon, great drops two, huge drops three.
+- **Comet:** a glowing comet streaks out of the sky and crashes onto your loot with shockwave rings, sparks and coins. Great drops bring two comets, huge drops three, and the last one is the big one.
 
 Pets always get hearts, whatever style you pick.
 
 ## How it works
 
 - **Drops:** RuneLite already tells plugins exactly what a monster or player dropped. Immersive Drops prices each item with RuneLite's own prices and uses the most valuable stack to pick the tier. Raid chests, clues and other rewards come from RuneLite's Loot Tracker, which is on by default.
-- **Pets:** the game always posts the same line when a pet drops ("You have a funny feeling like you're being followed."), so the pet moment is never a guess.
+- **Pets:** the game posts its own line when you get a pet, such as "You have a funny feeling like you're being followed.", so the pet moment is never a guess.
 - **Collection log:** the game's "New item added to your collection log" line. Turn on the game's collection log chat message in the in-game settings for this one.
 
 ## Sidebar panel
 
+- **Use original look / Use HD look:** switches between the two looks.
 - **Effect size slider:** make every effect smaller or bigger, from 25% to 300%.
 - **Ground rings switch:** show or hide the rings that spread across the ground. Turning it off hides rings already showing too.
 - **Style buttons:** Treasure, Beacon or Comet.
@@ -43,7 +50,7 @@ Pets always get hearts, whatever style you pick.
 
 - **Drops:** Drop effects (on), Good drop from (100,000), Great drop from (1,000,000), Huge drop from (10,000,000), Scale with the tier (on), Beam on the loot (on), Item rises (on). Set a value to 0 to turn that tier off.
 - **Pets and collection log:** Pet effects (on), Pets you already have (on), New collection log slot (on)
-- **Look:** Style (Treasure, Beacon or Comet), Effect size, a colour for each tier and for pets, Ground rings (on)
+- **Look:** HD look (on), Style (Treasure, Beacon or Comet), Effect size, a colour for each tier and for pets, Ground rings (on)
 - **Messages:** Huge drop message (on), Pet message (on). Only you see them.
 - **Panel:** Sidebar panel (on)
 

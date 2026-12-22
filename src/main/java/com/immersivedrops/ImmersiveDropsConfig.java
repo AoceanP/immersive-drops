@@ -272,6 +272,28 @@ public interface ImmersiveDropsConfig extends Config
 	}
 
 	/**
+	 * WHAT: The HD look: smoother light, real items and a build-up before every burst.
+	 * FUNCTION: RuneLite calls this to read what you picked. return true; is the default.
+	 * WHY: It's how the plugin looks best. The original look is one switch away for anyone who prefers it, and
+	 * nothing else changes.
+	 * PRE: None.
+	 * POST: Nothing changes.
+	 * RETURN: your choice
+	 * THROWS: Nothing.
+	 */
+	@ConfigItem(
+		keyName = "hdLook",
+		name = "HD look",
+		description = "Smoother light, real items and a build-up before every burst. Off brings back the original look",
+		section = lookSection,
+		position = 9
+	)
+	default boolean hdLook()
+	{
+		return true;
+	}
+
+	/**
 	 * WHAT: How drops celebrate: Treasure (coins shower out of the loot), Beacon (a spiral of light around you) or
 	 * Comet (a comet crashes onto the loot). It's also three buttons in the sidebar panel.
 	 * FUNCTION: RuneLite calls this to read what you picked. return EffectStyle.TREASURE; is the default.

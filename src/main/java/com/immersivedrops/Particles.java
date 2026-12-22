@@ -24,6 +24,7 @@
  */
 package com.immersivedrops;
 
+import com.immersivedrops.kit.core.Motion;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
