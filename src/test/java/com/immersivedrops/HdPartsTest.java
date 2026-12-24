@@ -25,13 +25,14 @@
 package com.immersivedrops;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.immersivedrops.kit.core.GameUnits;
+import com.immersivedrops.kit.paint.HdPainter;
 import com.immersivedrops.kit.particles.Particles;
 import com.immersivedrops.kit.props.PropPath;
 import com.immersivedrops.kit.props.PropPose;
+import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -324,5 +325,25 @@ public class HdPartsTest
 		assertTrue(defaults.hdLook());
 		assertEquals("Use original look", DropPanel.lookText(true));
 		assertEquals("Use HD look", DropPanel.lookText(false));
+	}
+
+	/** The size of a piece must stay steady while it drifts and the camera turns, though the game rounds to pixels. */
+	@Test
+	public void sizesStaySteadyWhenTheScreenRounds()
+	{
+		double perUnit = 1.4;
+		for (int step = 0; step < 200; step++)
+		{
+			double yaw = step * 0.05;
+			double across = Math.cos(yaw);
+			double deep = Math.sin(yaw);
+			HdPainter steady = new HdPainter((x, y, z) -> new Point2D.Double(
+				Math.floor(400 + (x * across + y * deep) * perUnit), Math.floor(300 - z * perUnit)));
+			steady.setCameraSide(across, deep);
+			double x = step * 0.37;
+			double y = step * 0.21;
+			Point2D at = steady.project(x, y, 20);
+			assertEquals(10 * perUnit, steady.pixels(x, y, 20, at.getX(), at.getY(), 10), 0.2);
+		}
 	}
 }

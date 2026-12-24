@@ -58,7 +58,7 @@ final class HomingCoin extends Light
 	/** The u^3 part of the flight. */
 	static final double FLIGHT_CUBE = 1.2;
 	/** How fast it flips on its way, in radians a second. */
-	static final double FLIP_RATE = 15;
+	static final double FLIP_RATE = 7;
 	/** How many spots its trail remembers. */
 	static final int TRAIL_SPOTS = 9;
 	/** How wide its trail is. */

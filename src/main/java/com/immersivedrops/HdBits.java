@@ -173,9 +173,9 @@ final class HdBits
 	/** How hard coins are pulled down. */
 	static final double COIN_GRAVITY = 850;
 	/** The slowest a coin flips in the air, in radians a second. */
-	static final double COIN_FLIP_LOW = 8;
+	static final double COIN_FLIP_LOW = 4;
 	/** The fastest a coin flips in the air, in radians a second. */
-	static final double COIN_FLIP_HIGH = 17;
+	static final double COIN_FLIP_HIGH = 8;
 	/** How far a coin can be tipped to either side, in radians. */
 	static final double COIN_TILT = 0.5;
 	/** How many times a coin bounces. */

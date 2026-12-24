@@ -184,7 +184,7 @@ final class LightShaft extends Light
 		double up = foot.getY() - top.getY();
 		double length = Math.hypot(across, up);
 		double lean = Math.atan2(across, up);
-		double wide = painter.getBase().pixels(x, y, 0, foot.getX(), foot.getY(), width);
+		double wide = painter.pixels(x, y, 0, foot.getX(), foot.getY(), width);
 		for (double[] layer : GLOW_LAYERS)
 		{
 			double middle = layer[LAYER_MIDDLE];

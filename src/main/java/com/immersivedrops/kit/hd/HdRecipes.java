@@ -269,11 +269,11 @@ public final class HdRecipes
 	/** How dark the back of an ore piece is, as a share of its face. */
 	static final double ORE_BACK_SHADE = 0.63;
 	/** The fastest a shard turns, either way, in radians per second. */
-	static final double ROCK_SHARD_SPIN = 14;
+	static final double ROCK_SHARD_SPIN = 6;
 	/** The slowest a shard flips, in radians per second. */
-	static final double ROCK_SHARD_FLIP_LOW = 8;
+	static final double ROCK_SHARD_FLIP_LOW = 2.5;
 	/** The fastest a shard flips, in radians per second. */
-	static final double ROCK_SHARD_FLIP_HIGH = 18;
+	static final double ROCK_SHARD_FLIP_HIGH = 5;
 	/** How many times a shard bounces. */
 	static final int ROCK_SHARD_BOUNCES = 2;
 	/** The share of its upward speed a shard keeps when it bounces. */
@@ -424,11 +424,11 @@ public final class HdRecipes
 	/** The size of a nugget, in local units. */
 	static final double NUGGET_SIZE = 8;
 	/** The fastest a nugget turns, either way, in radians per second. */
-	static final double NUGGET_SPIN = 8;
+	static final double NUGGET_SPIN = 4;
 	/** The slowest a nugget flips, in radians per second. */
-	static final double NUGGET_FLIP_LOW = 6;
+	static final double NUGGET_FLIP_LOW = 2;
 	/** The fastest a nugget flips, in radians per second. */
-	static final double NUGGET_FLIP_HIGH = 10;
+	static final double NUGGET_FLIP_HIGH = 3.5;
 	/** How many times a nugget bounces. */
 	static final int NUGGET_BOUNCES = 2;
 	/** The share of its upward speed a nugget keeps when it bounces. */
@@ -507,11 +507,11 @@ public final class HdRecipes
 	/** The colour of a chip's bark side. */
 	static final int WOOD_BACK_RGB = 0x6c4a2a;
 	/** The fastest a chip turns, either way, in radians per second. */
-	static final double WOOD_CHIP_SPIN = 18;
+	static final double WOOD_CHIP_SPIN = 7;
 	/** The slowest a chip flips, in radians per second. */
-	static final double WOOD_CHIP_FLIP_LOW = 10;
+	static final double WOOD_CHIP_FLIP_LOW = 3;
 	/** The fastest a chip flips, in radians per second. */
-	static final double WOOD_CHIP_FLIP_HIGH = 22;
+	static final double WOOD_CHIP_FLIP_HIGH = 6;
 	/** How many times a chip bounces. */
 	static final int WOOD_CHIP_BOUNCES = 2;
 	/** The share of its upward speed a chip keeps when it bounces. */
@@ -541,11 +541,11 @@ public final class HdRecipes
 	/** The colour of a bark flake's back. */
 	static final int BARK_BACK_RGB = 0x3f2a17;
 	/** The fastest a bark flake turns, either way, in radians per second. */
-	static final double BARK_SPIN = 12;
+	static final double BARK_SPIN = 5;
 	/** The slowest a bark flake flips, in radians per second. */
-	static final double BARK_FLIP_LOW = 8;
+	static final double BARK_FLIP_LOW = 2.5;
 	/** The fastest a bark flake flips, in radians per second. */
-	static final double BARK_FLIP_HIGH = 16;
+	static final double BARK_FLIP_HIGH = 5;
 	/** How many times a bark flake bounces. */
 	static final int BARK_BOUNCES = 1;
 	/** The share of its upward speed a bark flake keeps when it bounces. */
@@ -1403,9 +1403,9 @@ public final class HdRecipes
 	/** The share of its speed across the ground a coin keeps when it lands. */
 	static final double COIN_SKID_KEEP = 0.6;
 	/** The slowest a coin flips, in radians per second. */
-	static final double COIN_FLIP_LOW = 10;
+	static final double COIN_FLIP_LOW = 4;
 	/** The fastest a coin flips, in radians per second. */
-	static final double COIN_FLIP_HIGH = 24;
+	static final double COIN_FLIP_HIGH = 8;
 	/** The most a coin is tilted, either way, in radians. */
 	static final double COIN_TILT = 0.5;
 	/** The shortest life of a coin, in seconds. */
@@ -1474,9 +1474,9 @@ public final class HdRecipes
 	/** The palest pink of a petal. */
 	static final int PETAL_PALE_RGB = 0xF7BFD0;
 	/** The slowest a petal flips, in radians per second. */
-	static final double PETAL_FLIP_LOW = 4;
+	static final double PETAL_FLIP_LOW = 2;
 	/** The fastest a petal flips, in radians per second. */
-	static final double PETAL_FLIP_HIGH = 9;
+	static final double PETAL_FLIP_HIGH = 4;
 	/** The fastest a petal turns, either way, in radians per second. */
 	static final double PETAL_SPIN = 3;
 	/** The slowest a petal sways, in radians per second. */
